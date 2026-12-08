@@ -76,3 +76,16 @@ io.mapsmessaging.jsonquery.functions.binary.GtFunction
 io.mapsmessaging.jsonquery.functions.binary.LteFunction
 io.mapsmessaging.jsonquery.functions.binary.LtFunction
 io.mapsmessaging.jsonquery.functions.binary.NeFunction
+
+io.mapsmessaging.jsonquery.functions.Atan2Function
+io.mapsmessaging.jsonquery.functions.SqrtFunction
+io.mapsmessaging.jsonquery.functions.FloorFunction
+io.mapsmessaging.jsonquery.functions.BitAndFunction
+io.mapsmessaging.jsonquery.functions.BitOrFunction
+io.mapsmessaging.jsonquery.functions.BitNotFunction
+io.mapsmessaging.jsonquery.functions.ShiftRightFunction
+io.mapsmessaging.jsonquery.functions.ToHexFunction
+io.mapsmessaging.jsonquery.functions.TrimFunction
+io.mapsmessaging.jsonquery.functions.DurationFunction
+io.mapsmessaging.jsonquery.functions.GeohashFunction
+io.mapsmessaging.jsonquery.functions.UuidFromNameFunction

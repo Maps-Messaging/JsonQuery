@@ -133,6 +133,52 @@ Selectors are **compiled once** and evaluated per element.
 
 ---
 
+## Mathematical, bitwise, formatting and geospatial functions
+
+The following functions accept exactly the arguments shown. Arguments may be
+literals or nested expressions (including field references). Incorrect argument
+counts throw `IllegalArgumentException` at compile time. Null/missing arguments,
+wrong types and out-of-range values return JSON null; exceptions from nested
+expressions retain their existing behaviour.
+
+| Function | Return value and rules |
+| --- | --- |
+| `atan2(y, x)` | Number, radians in [-π, π]; uses Java Math.atan2, including signed zero and quadrants. Both arguments must be finite numbers. |
+| `sqrt(value)` | Number, square root of a finite non-negative number. |
+| `floor(value)` | Number rounded toward negative infinity; finite numeric input only. |
+| `bitAnd(a, b)` | Signed 64-bit integer, bitwise AND. |
+| `bitOr(a, b)` | Signed 64-bit integer, bitwise OR. |
+| `bitNot(value)` | Signed 64-bit integer, two's-complement bitwise NOT. |
+| `shiftRight(value, bits)` | Signed 64-bit arithmetic right shift (sign extension); shift count 0–63 inclusive, never masked or wrapped. |
+| `toHex(value)` | Lowercase hexadecimal string without prefix or padding; negative integers are represented as 16-digit two's-complement values. |
+| `trim(value)` | String with leading/trailing Java Character.isWhitespace whitespace removed (String.strip); interior characters unchanged. |
+| `duration(seconds)` | ISO 8601 duration string using Java Duration.toString, including negative durations. Input is a JSON number in seconds, exactly representable to nanosecond precision, with the whole seconds component in signed 64-bit range. |
+| `geohash(lat, lon, precision)` | Lowercase standard base32 geohash. Finite decimal-degree latitude [-90, 90], longitude [-180, 180], inclusive; integer precision 1–12 characters. Longitude is encoded first; midpoint ties select the upper half. |
+| `uuidFromName(value)` | Lowercase UUID string, version 3 (MD5 over the exact UTF-8 bytes of the string, without a namespace prefix). |
+
+The three mathematical functions and geohash coordinates use IEEE 754 binary64
+arithmetic. Bitwise and hexadecimal functions accept exact integral JSON numbers
+or decimal numeric strings within the signed 64-bit range (including unsigned
+32-bit masks). Fractional values and overflowing integers are rejected, not
+truncated. Floating-point inputs outside their safe integer ranges (2^53−1 for
+double, 2^24−1 for float) are rejected. The existing textual query parser reads
+numeric literals through double; for larger integers, use exact JSON data fields,
+a JSON AST containing exact integer numbers, or quoted decimal literals. No
+existing parser or arithmetic operator behaviour is changed.
+
+Examples:
+
+```text
+atan2(.east, .north)
+sqrt(.x * .x + .y * .y)
+bitAnd(.enabled, bitNot(.healthy))
+bitAnd(shiftRight(.version, 24), 255)
+toHex("9223372036854775807")
+duration(.remainingSeconds)
+geohash(.latitude, .longitude, 8)
+uuidFromName(trim(.name))
+```
+
 ## Extending with Custom Functions
 
 Add your own functions without touching the compiler:
