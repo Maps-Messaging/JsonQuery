@@ -66,6 +66,18 @@ public final class FunctionRegistry {
     return functions.get(name);
   }
 
+  public FunctionDocumentation getDocumentation(String name) {
+    JsonQueryFunction function = get(name);
+    if (function == null) {
+      return null;
+    }
+    FunctionDocumentation documentation = function.getDocumentation();
+    if (documentation != null) {
+      return documentation;
+    }
+    return function == BUILT_INS.get(name) ? BuiltInFunctionDocumentation.get(name) : null;
+  }
+
   public Map<String, JsonQueryFunction> asMap() {
     return functions;
   }

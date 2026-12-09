@@ -110,6 +110,11 @@ public interface JsonQueryFunction {
 
   String getName();
 
+  /** Optional editor/reference metadata for custom functions. */
+  default FunctionDocumentation getDocumentation() {
+    return null;
+  }
+
   Function<JsonElement, JsonElement> compile(
       List<JsonElement> rawArgs,
       JsonQueryCompiler compiler

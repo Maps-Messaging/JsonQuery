@@ -29,18 +29,26 @@ import io.mapsmessaging.jsonquery.parser.JsonQueryParseException;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.IdentityHashMap;
+import java.util.Map;
 import java.util.Objects;
 import java.util.function.Function;
 
 public final class JsonQueryCompiler {
 
   private final FunctionRegistry functionRegistry;
+  private final Map<JsonElement, JsonQueryParser.SourceRange> sourceRanges;
 
   public JsonQueryCompiler(FunctionRegistry functionRegistry) {
+    this(functionRegistry, null);
+  }
+
+  private JsonQueryCompiler(FunctionRegistry functionRegistry, Map<JsonElement, JsonQueryParser.SourceRange> sourceRanges) {
     if (functionRegistry == null) {
       throw new IllegalArgumentException("functionRegistry cannot be null");
     }
     this.functionRegistry = functionRegistry;
+    this.sourceRanges = sourceRanges;
   }
 
   public static JsonQueryCompiler createDefault() {
@@ -67,7 +75,36 @@ public final class JsonQueryCompiler {
     return compile(JsonQueryParser.parse(query));
   }
 
+  /**
+   * Compile textual queries with source locations for compile-time function errors.
+   * The existing compile methods retain their original exception behaviour.
+   */
+  public Function<JsonElement, JsonElement> compileWithDiagnostics(String query) {
+    Objects.requireNonNull(query, "query");
+    Map<JsonElement, JsonQueryParser.SourceRange> ranges = new IdentityHashMap<>();
+    JsonElement ast = JsonQueryParser.parse(query, ranges);
+    try {
+      return new JsonQueryCompiler(functionRegistry, ranges).compile(ast);
+    } finally {
+      ranges.clear();
+    }
+  }
+
   public Function<JsonElement, JsonElement> compile(JsonElement query) {
+    try {
+      return compileNode(query);
+    } catch (IllegalArgumentException exception) {
+      if (sourceRanges != null && !(exception instanceof JsonQueryCompileException)) {
+        JsonQueryParser.SourceRange range = sourceRanges.get(query);
+        if (range != null) {
+          throw new JsonQueryCompileException(exception, range.start(), range.end());
+        }
+      }
+      throw exception;
+    }
+  }
+
+  private Function<JsonElement, JsonElement> compileNode(JsonElement query) {
     if (query == null || query.isJsonNull()) {
       return ignored -> JsonNull.INSTANCE;
     }

@@ -29,6 +29,7 @@ import io.mapsmessaging.jsonquery.parser.JsonQueryParseException;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.function.IntFunction;
 import java.util.function.Supplier;
 
@@ -36,14 +37,26 @@ public final class JsonQueryParser {
 
   private final String input;
   private int index;
+  private final Map<JsonElement, SourceRange> sourceRanges;
 
   public JsonQueryParser(String input) {
-    this.input = input == null ? "" : input;
-    this.index = 0;
+    this(input, null);
   }
 
+  private JsonQueryParser(String input, Map<JsonElement, SourceRange> sourceRanges) {
+    this.input = input == null ? "" : input;
+    this.index = 0;
+    this.sourceRanges = sourceRanges;
+  }
+
+  record SourceRange(int start, int end) {}
+
   public static JsonElement parse(String input) throws JsonQueryParseException {
-    JsonQueryParser parser = new JsonQueryParser(input);
+    return parse(input, null);
+  }
+
+  static JsonElement parse(String input, Map<JsonElement, SourceRange> sourceRanges) {
+    JsonQueryParser parser = new JsonQueryParser(input, sourceRanges);
     JsonElement value = parser.parsePipe();
     parser.skipWhitespace();
     if (!parser.isEof()) {
@@ -155,7 +168,7 @@ public final class JsonQueryParser {
       skipWhitespace();
       if (peekString("==") || peekString("!=")) {
         String slice = sliceOperatorRhs();
-        throw JsonQueryParseException.unexpectedPart(slice);
+        throw unexpectedPart(slice, index);
       }
       return node;
     }
@@ -178,7 +191,7 @@ public final class JsonQueryParser {
 
     skipWhitespace();
     if (comparisonOperator() != null) {
-      throw JsonQueryParseException.unexpectedPart(sliceOperatorRhs());
+      throw unexpectedPart(sliceOperatorRhs(), index);
     }
     return result;
   }
@@ -264,7 +277,7 @@ public final class JsonQueryParser {
     skipWhitespace();
     if (peekChar('^')) {
       String slice = sliceOperatorRhs();
-      throw JsonQueryParseException.unexpectedPart(slice);
+      throw unexpectedPart(slice, index);
     }
     return node;
   }
@@ -379,12 +392,18 @@ public final class JsonQueryParser {
   }
 
   private JsonElement parseIdentifierPrimary() throws JsonQueryParseException {
+    int start = index;
     String name = parseIdentifier();
+    int end = index;
     skipWhitespace();
     if (peekChar('(')) {
-      return parseFunctionCall(name);
+      JsonElement call = parseFunctionCall(name);
+      if (sourceRanges != null) {
+        sourceRanges.put(call, new SourceRange(start, end));
+      }
+      return call;
     }
-    throw JsonQueryParseException.valueExpected(index - name.length());
+    throw JsonQueryParseException.valueExpected(sourceRanges == null ? index - name.length() : start);
   }
 
   private JsonElement parseFunctionCall(String name) throws JsonQueryParseException {
@@ -601,8 +620,7 @@ public final class JsonQueryParser {
 
   private void validateNoLeadingZeroProperty(int position) throws JsonQueryParseException {
     if (position + 1 < input.length() && isDigit(input.charAt(position + 1))) {
-      throw JsonQueryParseException.unexpectedPart(
-          String.valueOf(input.charAt(position + 1)));
+      throw unexpectedPart(String.valueOf(input.charAt(position + 1)), position + 1);
     }
   }
 
@@ -617,7 +635,7 @@ public final class JsonQueryParser {
       while (suffixEnd < input.length() && isIdentPart(input.charAt(suffixEnd))) {
         suffixEnd++;
       }
-      throw JsonQueryParseException.unexpectedPart(input.substring(cursor, suffixEnd));
+      throw unexpectedPart(input.substring(cursor, suffixEnd), cursor);
     }
 
     String name = input.substring(position, cursor);
@@ -633,7 +651,7 @@ public final class JsonQueryParser {
     while (suffixEnd < input.length() && isIdentPart(input.charAt(suffixEnd))) {
       suffixEnd++;
     }
-    throw JsonQueryParseException.unexpectedPart(input.substring(position, suffixEnd));
+    throw unexpectedPart(input.substring(position, suffixEnd), position);
   }
 
   private JsonElement makeGetNode(Object property) {
@@ -815,6 +833,11 @@ public final class JsonQueryParser {
         || value == 'E'
         || value == '+'
         || value == '-';
+  }
+
+  private JsonQueryParseException unexpectedPart(String part, int position) {
+    JsonQueryParseException exception = JsonQueryParseException.unexpectedPart(part);
+    return sourceRanges == null ? exception : new JsonQueryParseException(exception.getMessage(), position);
   }
 
   private String remainingFrom(int pos) {
